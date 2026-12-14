@@ -39,8 +39,17 @@ export function logoutUser() {
   return request('/logout', { method: 'POST' })
 }
 
-export function getQuestions() {
-  return request('/questions', { method: 'GET' })
+export function getTests() {
+  return request('/tests', { method: 'GET' })
+}
+
+export function getTest(testId) {
+  return request(`/tests/${testId}`, { method: 'GET' })
+}
+
+export function getQuestions(testId) {
+  const query = testId != null ? `?testId=${encodeURIComponent(testId)}` : ''
+  return request(`/questions${query}`, { method: 'GET' })
 }
 
 export function getQuestionComments(questionId) {

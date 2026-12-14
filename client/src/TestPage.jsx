@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import {
   createQuestionComment,
   getQuestionComments,
-  getQuestions,
+  getTest,
+  getTests,
 } from './api'
 
 const CORRECT_STYLE = {
@@ -24,6 +25,13 @@ const BUTTON_STYLE = {
   cursor: 'pointer',
 }
 
+const COMMENT_TEXT_STYLE = {
+  margin: '4px 0 0 0',
+  whiteSpace: 'pre-wrap',
+  overflowWrap: 'anywhere',
+  wordBreak: 'break-word',
+}
+
 function formatCommentDate(isoString) {
   if (!isoString) return ''
   return new Intl.DateTimeFormat('sk-SK', {
@@ -34,7 +42,23 @@ function formatCommentDate(isoString) {
   }).format(new Date(isoString))
 }
 
-function TestPage({ onNavigateHome }) {
+function sortComments(comments, order) {
+  return [...comments].sort((a, b) => {
+    const timeDiff =
+      new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+    const diff = timeDiff !== 0 ? timeDiff : a.id - b.id
+    return order === 'oldest' ? diff : -diff
+  })
+}
+
+function TestPage({
+  testId,
+  onSelectTest,
+  onNavigateToTests,
+  onNavigateHome,
+}) {
+  const [tests, setTests] = useState([])
+  const [testName, setTestName] = useState('')
   const [questions, setQuestions] = useState([])
   const [answers, setAnswers] = useState({})
   const [submitted, setSubmitted] = useState(false)
@@ -42,16 +66,41 @@ function TestPage({ onNavigateHome }) {
   const [error, setError] = useState('')
 
   const [commentsByQuestion, setCommentsByQuestion] = useState({})
+  const [commentSortByQuestion, setCommentSortByQuestion] = useState({})
   const [loadingComments, setLoadingComments] = useState({})
   const [commentInputs, setCommentInputs] = useState({})
   const [commentErrors, setCommentErrors] = useState({})
 
   useEffect(() => {
-    getQuestions()
-      .then((data) => setQuestions(data))
+    setLoading(true)
+    setError('')
+    setAnswers({})
+    setSubmitted(false)
+    setCommentsByQuestion({})
+    setCommentSortByQuestion({})
+    setCommentInputs({})
+    setCommentErrors({})
+
+    if (testId == null) {
+      getTests()
+        .then((data) => {
+          setTests(data)
+          setTestName('')
+          setQuestions([])
+        })
+        .catch((err) => setError(err.message))
+        .finally(() => setLoading(false))
+      return
+    }
+
+    getTest(testId)
+      .then((data) => {
+        setTestName(data.name)
+        setQuestions(data.questions || [])
+      })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false))
-  }, [])
+  }, [testId])
 
   function handleAnswer(statementId, value) {
     setAnswers((prev) => ({ ...prev, [statementId]: value }))
@@ -92,7 +141,7 @@ function TestPage({ onNavigateHome }) {
       const created = await createQuestionComment(questionId, content)
       setCommentsByQuestion((prev) => ({
         ...prev,
-        [questionId]: [created, ...(prev[questionId] || [])],
+        [questionId]: [...(prev[questionId] || []), created],
       }))
       setCommentInputs((prev) => ({ ...prev, [questionId]: '' }))
     } catch (err) {
@@ -109,9 +158,48 @@ function TestPage({ onNavigateHome }) {
     return <p>Loading test...</p>
   }
 
+  if (testId == null) {
+    return (
+      <div>
+        <h1>Testy</h1>
+        <p style={{ marginBottom: '20px' }}>
+          <a
+            href="/"
+            onClick={(e) => {
+              e.preventDefault()
+              onNavigateHome()
+            }}
+          >
+            Back to Home
+          </a>
+        </p>
+
+        {error && <p>{error}</p>}
+        {!error && tests.length === 0 && <p>Žiadne testy nie sú k dispozícii.</p>}
+        {!error && tests.length > 0 && (
+          <ul style={{ listStyle: 'none', paddingLeft: 0 }}>
+            {tests.map((test) => (
+              <li key={test.id} style={{ marginBottom: '10px' }}>
+                <a
+                  href={`/test/${test.id}`}
+                  onClick={(e) => {
+                    e.preventDefault()
+                    onSelectTest(test.id)
+                  }}
+                >
+                  {test.name}
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    )
+  }
+
   return (
     <div>
-      <h1>Test</h1>
+      <h1>{testName || 'Test'}</h1>
       <p style={{ marginBottom: '20px' }}>
         <a
           href="/"
@@ -121,6 +209,16 @@ function TestPage({ onNavigateHome }) {
           }}
         >
           Back to Home
+        </a>
+        {' | '}
+        <a
+          href="/test"
+          onClick={(e) => {
+            e.preventDefault()
+            onNavigateToTests()
+          }}
+        >
+          Všetky testy
         </a>
       </p>
 
@@ -132,6 +230,10 @@ function TestPage({ onNavigateHome }) {
         <form onSubmit={handleSubmit}>
           {questions.map((question, qIndex) => {
             const comments = commentsByQuestion[question.id]
+            const sortOrder = commentSortByQuestion[question.id] || 'newest'
+            const sortedComments = comments
+              ? sortComments(comments, sortOrder)
+              : null
             const isLoadingComments = Boolean(loadingComments[question.id])
             const commentError = commentErrors[question.id]
 
@@ -210,18 +312,63 @@ function TestPage({ onNavigateHome }) {
 
                   {commentError && <p>{commentError}</p>}
 
-                  {comments && (
-                    <div style={{ marginTop: '10px' }}>
-                      {comments.length === 0 ? (
+                  {sortedComments && (
+                    <div style={{ marginTop: '10px', maxWidth: '100%' }}>
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '8px',
+                          marginBottom: '8px',
+                        }}
+                      >
+                        <label htmlFor={`sort-${question.id}`}>Zoradiť:</label>
+                        <select
+                          id={`sort-${question.id}`}
+                          value={sortOrder}
+                          onChange={(e) =>
+                            setCommentSortByQuestion((prev) => ({
+                              ...prev,
+                              [question.id]: e.target.value,
+                            }))
+                          }
+                          style={{ padding: '4px 8px' }}
+                        >
+                          <option value="newest">Od najnovších</option>
+                          <option value="oldest">Od najstarších</option>
+                        </select>
+                      </div>
+
+                      {sortedComments.length === 0 ? (
                         <p style={{ margin: '6px 0' }}>Žiadne komentáre.</p>
                       ) : (
-                        <ul style={{ paddingLeft: '18px', margin: '8px 0' }}>
-                          {comments.map((comment) => (
-                            <li key={comment.id} style={{ marginBottom: '4px' }}>
-                              <span style={{ color: '#555', marginRight: '6px' }}>
-                                [{formatCommentDate(comment.createdAt)}]
-                              </span>
-                              <strong>{comment.author}</strong>: {comment.content}
+                        <ul
+                          style={{
+                            paddingLeft: '18px',
+                            margin: '8px 0',
+                            maxWidth: '100%',
+                          }}
+                        >
+                          {sortedComments.map((comment) => (
+                            <li
+                              key={comment.id}
+                              style={{
+                                marginBottom: '10px',
+                                minWidth: 0,
+                                maxWidth: '100%',
+                              }}
+                            >
+                              <div>
+                                <span
+                                  style={{ color: '#555', marginRight: '6px' }}
+                                >
+                                  [{formatCommentDate(comment.createdAt)}]
+                                </span>
+                                <strong>{comment.author}</strong>
+                              </div>
+                              <p style={COMMENT_TEXT_STYLE}>
+                                {comment.content}
+                              </p>
                             </li>
                           ))}
                         </ul>
@@ -230,14 +377,21 @@ function TestPage({ onNavigateHome }) {
                       <div
                         style={{
                           display: 'flex',
+                          flexDirection: 'column',
                           gap: '8px',
                           marginTop: '8px',
                         }}
                       >
-                        <input
-                          type="text"
+                        <textarea
+                          rows={3}
                           placeholder="Napíš komentár..."
-                          style={{ padding: '5px 8px', flex: 1 }}
+                          style={{
+                            padding: '6px 8px',
+                            width: '100%',
+                            boxSizing: 'border-box',
+                            fontFamily: 'inherit',
+                            resize: 'vertical',
+                          }}
                           value={commentInputs[question.id] || ''}
                           onChange={(e) =>
                             setCommentInputs((prev) => ({
@@ -246,13 +400,15 @@ function TestPage({ onNavigateHome }) {
                             }))
                           }
                         />
-                        <button
-                          type="button"
-                          style={BUTTON_STYLE}
-                          onClick={() => handleAddComment(question.id)}
-                        >
-                          Pridať komentár
-                        </button>
+                        <div>
+                          <button
+                            type="button"
+                            style={BUTTON_STYLE}
+                            onClick={() => handleAddComment(question.id)}
+                          >
+                            Pridať komentár
+                          </button>
+                        </div>
                       </div>
                     </div>
                   )}

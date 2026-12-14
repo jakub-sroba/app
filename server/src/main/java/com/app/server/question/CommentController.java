@@ -45,7 +45,7 @@ public class CommentController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Question not found");
         }
 
-        return commentRepository.findByQuestionIdOrderByCreatedAtDescIdDesc(questionId).stream()
+        return commentRepository.findByQuestionId(questionId).stream()
                 .map(CommentDto::from)
                 .toList();
     }

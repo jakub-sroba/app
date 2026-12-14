@@ -3,6 +3,8 @@ package com.app.server;
 import com.app.server.question.CommentRepository;
 import com.app.server.question.Question;
 import com.app.server.question.QuestionRepository;
+import com.app.server.question.QuizTest;
+import com.app.server.question.QuizTestRepository;
 import com.app.server.user.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,6 +30,9 @@ class CommentIntegrationTest {
     private MockMvc mockMvc;
 
     @Autowired
+    private QuizTestRepository quizTestRepository;
+
+    @Autowired
     private QuestionRepository questionRepository;
 
     @Autowired
@@ -39,15 +44,17 @@ class CommentIntegrationTest {
     @BeforeEach
     void setUp() {
         commentRepository.deleteAll();
-        questionRepository.deleteAll();
+        quizTestRepository.deleteAll();
         userRepository.deleteAll();
     }
 
     @Test
-    void createAndListCommentsForQuestionWorks() throws Exception {
-        Question question = new Question("Test question?");
+    void createAndListCommentsPreservesNewlinesAndDatabaseOrder() throws Exception {
+        QuizTest test = new QuizTest("Test 1");
+        Question question = test.addQuestion("Test question?");
         question.addStatement("Statement 1", true);
-        Question savedQuestion = questionRepository.save(question);
+        QuizTest savedTest = quizTestRepository.save(test);
+        Question savedQuestion = savedTest.getQuestions().get(0);
 
         mockMvc.perform(get("/api/questions/{id}/comments", savedQuestion.getId()))
                 .andExpect(status().isUnauthorized());
@@ -69,15 +76,23 @@ class CommentIntegrationTest {
         mockMvc.perform(post("/api/questions/{id}/comments", savedQuestion.getId())
                         .session(session)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"content\":\"Super otazka\"}"))
+                        .content("{\"content\":\"Prvy riadok\\nDruhy riadok\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.author").value("commenter"))
-                .andExpect(jsonPath("$.content").value("Super otazka"));
+                .andExpect(jsonPath("$.content").value("Prvy riadok\nDruhy riadok"));
+
+        mockMvc.perform(post("/api/questions/{id}/comments", savedQuestion.getId())
+                        .session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"Druhy komentar\"}"))
+                .andExpect(status().isCreated());
 
         mockMvc.perform(get("/api/questions/{id}/comments", savedQuestion.getId())
                         .session(session))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
                 .andExpect(jsonPath("$[0].author").value("commenter"))
-                .andExpect(jsonPath("$[0].content").value("Super otazka"));
+                .andExpect(jsonPath("$[0].content").value("Prvy riadok\nDruhy riadok"))
+                .andExpect(jsonPath("$[1].content").value("Druhy komentar"));
     }
 }

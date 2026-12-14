@@ -3,12 +3,17 @@ package com.app.server.question;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -24,6 +29,11 @@ public class Question {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "test_id", nullable = false)
+    @OnDelete(action = OnDeleteAction.CASCADE)
+    private QuizTest test;
+
     @Column(nullable = false, columnDefinition = "TEXT")
     private String prompt;
 
@@ -34,12 +44,21 @@ public class Question {
     public Question() {
     }
 
-    public Question(String prompt) {
+    public Question(QuizTest test, String prompt) {
+        this.test = test;
         this.prompt = prompt;
     }
 
     public Long getId() {
         return id;
+    }
+
+    public QuizTest getTest() {
+        return test;
+    }
+
+    public void setTest(QuizTest test) {
+        this.test = test;
     }
 
     public String getPrompt() {

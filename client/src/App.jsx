@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getCurrentUser, loginUser, logoutUser, registerUser } from './api'
+import { getCurrentUser, getTests, loginUser, logoutUser, registerUser } from './api'
 import TestPage from './TestPage'
 
 const BUTTON_STYLE = {
@@ -71,6 +71,9 @@ function App() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const [tests, setTests] = useState([])
+  const [testsLoading, setTestsLoading] = useState(false)
+  const [testsError, setTestsError] = useState('')
 
   function navigate(nextPath, nextMessage = '') {
     if (window.location.pathname !== nextPath) {
@@ -96,6 +99,28 @@ function App() {
       .catch(() => setUser(null))
       .finally(() => setLoading(false))
   }, [])
+
+  useEffect(() => {
+    if (!user) {
+      return
+    }
+    let cancelled = false
+    setTestsLoading(true)
+    setTestsError('')
+    getTests()
+      .then((data) => {
+        if (!cancelled) setTests(data)
+      })
+      .catch((err) => {
+        if (!cancelled) setTestsError(err.message)
+      })
+      .finally(() => {
+        if (!cancelled) setTestsLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [user])
 
   async function handleLogin(username, password) {
     setError('')
@@ -125,6 +150,7 @@ function App() {
       await logoutUser()
     } finally {
       setUser(null)
+      setTests([])
       navigate('/login', 'You have been logged out.')
     }
   }
@@ -193,7 +219,8 @@ function App() {
     )
   }
 
-  if (path === '/test') {
+  const testMatch = path.match(/^\/test\/(\d+)$/)
+  if (path === '/test' || testMatch) {
     if (!user) {
       return (
         <div style={PAGE_STYLE}>
@@ -210,9 +237,15 @@ function App() {
         </div>
       )
     }
+    const testId = testMatch ? Number(testMatch[1]) : null
     return (
       <div style={PAGE_STYLE}>
-        <TestPage onNavigateHome={() => navigate('/')} />
+        <TestPage
+          testId={testId}
+          onSelectTest={(id) => navigate(`/test/${id}`)}
+          onNavigateToTests={() => navigate('/test')}
+          onNavigateHome={() => navigate('/')}
+        />
       </div>
     )
   }
@@ -223,20 +256,35 @@ function App() {
         <>
           <h1>Welcome, {user.username}!</h1>
           <p>You are authenticated.</p>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <a
-              href="/test"
-              onClick={(e) => {
-                e.preventDefault()
-                navigate('/test')
-              }}
-            >
-              Spustiť test
-            </a>
+          <div style={{ margin: '16px 0' }}>
             <button type="button" style={BUTTON_STYLE} onClick={handleLogout}>
               Logout
             </button>
           </div>
+
+          <h2 style={{ marginTop: '24px' }}>Dostupné testy</h2>
+          {testsLoading && <p>Načítavam testy...</p>}
+          {testsError && <p>{testsError}</p>}
+          {!testsLoading && !testsError && tests.length === 0 && (
+            <p>Žiadne testy nie sú k dispozícii.</p>
+          )}
+          {!testsLoading && tests.length > 0 && (
+            <ul style={{ listStyle: 'none', paddingLeft: 0 }}>
+              {tests.map((test) => (
+                <li key={test.id} style={{ marginBottom: '8px' }}>
+                  <a
+                    href={`/test/${test.id}`}
+                    onClick={(e) => {
+                      e.preventDefault()
+                      navigate(`/test/${test.id}`)
+                    }}
+                  >
+                    {test.name}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
         </>
       ) : (
         <>

@@ -8,5 +8,5 @@ import java.util.List;
 public interface CommentRepository extends JpaRepository<Comment, Long> {
 
     @EntityGraph(attributePaths = "user")
-    List<Comment> findByQuestionIdOrderByCreatedAtDescIdDesc(Long questionId);
+    List<Comment> findByQuestionId(Long questionId);
 }

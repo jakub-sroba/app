@@ -9,4 +9,7 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
 
     @EntityGraph(attributePaths = "statements")
     List<Question> findAllByOrderByIdAsc();
+
+    @EntityGraph(attributePaths = "statements")
+    List<Question> findByTestIdOrderByIdAsc(Long testId);
 }

@@ -1,5 +1,7 @@
 package com.app.server;
 
+import com.app.server.question.CommentRepository;
+import com.app.server.question.QuizTestRepository;
 import com.app.server.user.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,8 +29,16 @@ class AuthIntegrationTest {
     @Autowired
     private UserRepository userRepository;
 
+    @Autowired
+    private CommentRepository commentRepository;
+
+    @Autowired
+    private QuizTestRepository quizTestRepository;
+
     @BeforeEach
     void setUp() {
+        commentRepository.deleteAll();
+        quizTestRepository.deleteAll();
         userRepository.deleteAll();
     }
 
