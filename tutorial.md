@@ -67,7 +67,7 @@ git clone https://github.com/TVOJ_USER/TVOJE_REPO.git ~/Desktop/app
 
 ## Krok 4: Nastav `systemd` službu pre Backend (len raz)
 
-> Ak sa na serveri nevoláš `jakub`, nahraď `jakub` v cestách a v `User=` svojím používateľským menom. Presný názov `.jar` súboru si po prvom builde over cez `ls ~/Desktop/app/server/target/*.jar`.
+> Používateľ na serveri je `server` (`/home/server`). Ak by si mal iné meno, nahraď `server` v cestách a v `User=` svojím menom. Presný názov `.jar` súboru si po prvom builde over cez `ls ~/Desktop/app/server/target/*.jar`.
 
 ```bash
 sudo tee /etc/systemd/system/app-backend.service > /dev/null << 'EOF'
@@ -76,10 +76,10 @@ Description=App Backend
 After=network.target mysql.service
 
 [Service]
-User=jakub
-WorkingDirectory=/home/jakub/Desktop/app/server
+User=server
+WorkingDirectory=/home/server/Desktop/app/server
 EnvironmentFile=/etc/app/backend.env
-ExecStart=/usr/bin/java -jar /home/jakub/Desktop/app/server/target/server-0.0.1-SNAPSHOT.jar
+ExecStart=/usr/bin/java -jar /home/server/Desktop/app/server/target/server-0.0.1-SNAPSHOT.jar
 Restart=always
 RestartSec=5
 
@@ -95,10 +95,11 @@ sudo systemctl enable app-backend
 
 ## Krok 5: Nastav Nginx (len raz)
 
-1. Povoľ Nginxu (`www-data`) prechod do priečinka `Desktop/app`, aby nehádzal `403 Forbidden`:
+1. Povoľ Nginxu (`www-data`) prechod do priečinka `Desktop/app/client/dist`, aby nehádzal `403 Forbidden`:
 
    ```bash
-   chmod o+x /home/jakub /home/jakub/Desktop
+   chmod o+x /home/server /home/server/Desktop /home/server/Desktop/app /home/server/Desktop/app/client
+   chmod -R o+rX /home/server/Desktop/app/client/dist
    ```
 
 2. Vytvor konfiguráciu Nginxu:
@@ -109,7 +110,7 @@ sudo systemctl enable app-backend
        listen 80;
        server_name _;
 
-       root /home/jakub/Desktop/app/client/dist;
+       root /home/server/Desktop/app/client/dist;
        index index.html;
 
        location / {
