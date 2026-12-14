@@ -1,5 +1,8 @@
+-include .env
+export
+
 DB_USERNAME ?= root
-DB_PASSWORD ?= moje_silne_heslo
+DB_PASSWORD ?=
 
 .PHONY: restart stop start stop-client stop-server start-client start-server
 

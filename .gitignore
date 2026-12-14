@@ -1,0 +1,40 @@
+# Environment files (secrets never go to Git)
+.env
+.env.local
+.env.*.local
+
+# OS & Editors
+.DS_Store
+.idea/
+*.iws
+*.iml
+*.ipr
+.vscode/*
+!.vscode/extensions.json
+*.sw?
+
+# Client (Node / Vite)
+client/node_modules/
+client/dist/
+client/dist-ssr/
+client/logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Server (Spring Boot / Maven)
+server/target/
+server/build/
+!server/src/main/**/target/
+!server/src/test/**/target/
+server/.mvn/wrapper/maven-wrapper.jar
+server/HELP.md
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache

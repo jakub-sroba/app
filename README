@@ -17,6 +17,7 @@ npm run dev
   - `POST /api/login`
   - `GET /api/me`
   - `POST /api/logout`
+
 - Požiadavky: Java 25 JDK (`openjdk-25-jdk`)
 - Spustenie:
 ```bash
@@ -27,4 +28,3 @@ DB_USERNAME=root DB_PASSWORD=moje_silne_heslo ./mvnw spring-boot:run
 ### database (MySQL)
 - URL: http://localhost:3306/
 - DB name: `appdatabase`
-- Tabuľka `users` sa vytvorí automaticky pri štarte servera (`spring.jpa.hibernate.ddl-auto=update`), alebo manuálne cez `server/src/main/resources/schema.sql`.
