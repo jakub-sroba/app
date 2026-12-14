@@ -1,6 +1,6 @@
 # Produkčný deployment na Ubuntu Desktop (bez Dockeru)
 
-Workflow: **Dev PC → GitHub → Server PC**
+Workflow: **Dev PC → GitHub → Server PC** (repo na `~/Desktop/app`)
 
 ---
 
@@ -54,12 +54,11 @@ sudo systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.ta
 
 ---
 
-## Krok 3: Naklonuj repozitár na Server PC (len raz)
+## Krok 3: Naklonuj repozitár na Desktop (len raz)
 
 ```bash
-sudo mkdir -p /opt/app
-sudo chown $USER:$USER /opt/app
-git clone https://github.com/TVOJ_USER/TVOJE_REPO.git /opt/app
+mkdir -p ~/Desktop
+git clone https://github.com/TVOJ_USER/TVOJE_REPO.git ~/Desktop/app
 ```
 
 > Ak je repozitár súkromný, použi SSH Deploy Key alebo GitHub Personal Access Token.
@@ -68,7 +67,7 @@ git clone https://github.com/TVOJ_USER/TVOJE_REPO.git /opt/app
 
 ## Krok 4: Nastav `systemd` službu pre Backend (len raz)
 
-> Nahraď `jakub` svojím používateľským menom na serveri. Presný názov `.jar` súboru si po prvom builde over cez `ls /opt/app/server/target/*.jar`.
+> Ak sa na serveri nevoláš `jakub`, nahraď `jakub` v cestách a v `User=` svojím používateľským menom. Presný názov `.jar` súboru si po prvom builde over cez `ls ~/Desktop/app/server/target/*.jar`.
 
 ```bash
 sudo tee /etc/systemd/system/app-backend.service > /dev/null << 'EOF'
@@ -78,9 +77,9 @@ After=network.target mysql.service
 
 [Service]
 User=jakub
-WorkingDirectory=/opt/app/server
+WorkingDirectory=/home/jakub/Desktop/app/server
 EnvironmentFile=/etc/app/backend.env
-ExecStart=/usr/bin/java -jar /opt/app/server/target/server-0.0.1-SNAPSHOT.jar
+ExecStart=/usr/bin/java -jar /home/jakub/Desktop/app/server/target/server-0.0.1-SNAPSHOT.jar
 Restart=always
 RestartSec=5
 
@@ -96,63 +95,71 @@ sudo systemctl enable app-backend
 
 ## Krok 5: Nastav Nginx (len raz)
 
-```bash
-sudo tee /etc/nginx/sites-available/app > /dev/null << 'EOF'
-server {
-    listen 80;
-    server_name _;
+1. Povoľ Nginxu (`www-data`) prechod do priečinka `Desktop/app`, aby nehádzal `403 Forbidden`:
 
-    root /opt/app/client/dist;
-    index index.html;
+   ```bash
+   chmod o+x /home/jakub /home/jakub/Desktop
+   ```
 
-    location / {
-        try_files $uri $uri/ /index.html;
-    }
+2. Vytvor konfiguráciu Nginxu:
 
-    location /api/ {
-        proxy_pass http://127.0.0.1:8080;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-    }
-}
-EOF
+   ```bash
+   sudo tee /etc/nginx/sites-available/app > /dev/null << 'EOF'
+   server {
+       listen 80;
+       server_name _;
 
-sudo ln -sf /etc/nginx/sites-available/app /etc/nginx/sites-enabled/app
-sudo rm -f /etc/nginx/sites-enabled/default
-sudo nginx -t && sudo systemctl reload nginx
-```
+       root /home/jakub/Desktop/app/client/dist;
+       index index.html;
+
+       location / {
+           try_files $uri $uri/ /index.html;
+       }
+
+       location /api/ {
+           proxy_pass http://127.0.0.1:8080;
+           proxy_set_header Host $host;
+           proxy_set_header X-Real-IP $remote_addr;
+       }
+   }
+   EOF
+
+   sudo ln -sf /etc/nginx/sites-available/app /etc/nginx/sites-enabled/app
+   sudo rm -f /etc/nginx/sites-enabled/default
+   sudo nginx -t && sudo systemctl reload nginx
+   ```
 
 ---
 
 ## Krok 6: `.sh` skript na automatický build a deploy
 
-Vytvor `/opt/app/deploy.sh`:
+Vytvor `~/Desktop/app/deploy.sh`:
 
 ```bash
-cat << 'EOF' > /opt/app/deploy.sh
+cat << 'EOF' > ~/Desktop/app/deploy.sh
 #!/usr/bin/env bash
 set -e
 
 echo "1/4 Sťahujem zmeny z GitHubu..."
-cd /opt/app
+cd ~/Desktop/app
 git pull origin main
 
 echo "2/4 Buildujem backend..."
-cd /opt/app/server
+cd ~/Desktop/app/server
 ./mvnw clean package -DskipTests
 
 echo "3/4 Reštartujem backend..."
 sudo systemctl restart app-backend
 
 echo "4/4 Buildujem frontend..."
-cd /opt/app/client
+cd ~/Desktop/app/client
 npm ci
 npm run build
 
 echo "Hotovo! Aplikácia beží."
 EOF
 
-chmod +x /opt/app/deploy.sh
+chmod +x ~/Desktop/app/deploy.sh
 ```
 
 ---
@@ -168,7 +175,7 @@ chmod +x /opt/app/deploy.sh
 
 2. Na **Server PC** spustíš jeden príkaz (všetko sa samo stiahne, zbuilduje a reštartuje):
    ```bash
-   /opt/app/deploy.sh
+   ~/Desktop/app/deploy.sh
    ```
 
 Logy backendu si kedykoľvek pozrieš cez:
